@@ -8,6 +8,7 @@
   let pid: number | null = null;
   let loading  = true;
   let errorMsg = "";
+  let isCloud  = false;   // クラウドモード（デーモン操作不可）
 
   // ── ログ ──
   let logLines: string[]  = [];
@@ -40,6 +41,7 @@
       const data = await res.json();
       running = data.running;
       pid     = data.pid;
+      isCloud = !!data.cloud;
     } catch { /* 無視 */ } finally {
       loading = false;
     }
@@ -260,7 +262,12 @@
   <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 flex items-center justify-between">
     <div>
       <div class="text-sm text-gray-400 mb-1">デーモン状態</div>
-      {#if loading}
+      {#if isCloud}
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-gray-600"></span>
+          <span class="text-gray-500 font-semibold">クラウドモード</span>
+        </div>
+      {:else if loading}
         <div class="flex items-center gap-2 text-gray-500 text-sm">
           <div class="w-4 h-4 border-2 border-gray-500 border-t-transparent rounded-full animate-spin"></div>
           確認中...
@@ -278,21 +285,25 @@
         </div>
       {/if}
     </div>
-    <div class="flex gap-2">
-      {#if running}
-        <button on:click={handleStop} disabled={loading}
-                class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-red-700 hover:bg-red-600
-                       text-white transition-all disabled:opacity-40">
-          ■ 停止
-        </button>
-      {:else}
-        <button on:click={handleStart} disabled={loading}
-                class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500
-                       text-white transition-all disabled:opacity-40">
-          ▶ 起動
-        </button>
-      {/if}
-    </div>
+    {#if !isCloud}
+      <div class="flex gap-2">
+        {#if running}
+          <button on:click={handleStop} disabled={loading}
+                  class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-red-700 hover:bg-red-600
+                         text-white transition-all disabled:opacity-40">
+            ■ 停止
+          </button>
+        {:else}
+          <button on:click={handleStart} disabled={loading}
+                  class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500
+                         text-white transition-all disabled:opacity-40">
+            ▶ 起動
+          </button>
+        {/if}
+      </div>
+    {:else}
+      <p class="text-xs text-gray-600">部室PCから起動.bat を実行してください</p>
+    {/if}
   </div>
 
   <!-- ドアゾーン設定 -->
