@@ -9,6 +9,7 @@
 backend/serviceAccountKey.json
 backend/*.json
 !backend/zone_config.json.example
+!backend/railway.json
 
 # ══════════════════════════════════════════
 # 実行時生成ファイル

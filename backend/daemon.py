@@ -117,13 +117,28 @@ class ZoneManager:
         self._load()
 
     def _load(self):
+        # まず Firestore から取得
+        try:
+            data = firebase_client.get_zone_config()
+            if data and data.get("zone"):
+                self._zone = data["zone"]
+                log.info(
+                    f"ドアゾーン設定を Firestore から読み込みました: "
+                    f"x={self._zone['x']:.0f} y={self._zone['y']:.0f} "
+                    f"w={self._zone['w']:.0f} h={self._zone['h']:.0f}"
+                )
+                return
+        except Exception as e:
+            log.debug(f"Firestore zone 読み込み失敗、ローカルにフォールバック: {e}")
+
+        # ローカルファイルのフォールバック
         if ZONE_CONFIG_PATH.exists():
             try:
                 data = json.loads(ZONE_CONFIG_PATH.read_text(encoding="utf-8"))
                 self._zone = data.get("zone")
                 if self._zone:
                     log.info(
-                        f"ドアゾーン設定を読み込みました: "
+                        f"ドアゾーン設定をローカルファイルから読み込みました: "
                         f"x={self._zone['x']:.0f} y={self._zone['y']:.0f} "
                         f"w={self._zone['w']:.0f} h={self._zone['h']:.0f}"
                     )
@@ -364,14 +379,17 @@ def _stream_writer_loop(frame_path: Path) -> None:
 
 
 # ──────────────────────────────────────────────
-# 在室状態ファイル（register_api.py との共有）
+# 在室状態（Firestore + ローカルファイル）
 # ──────────────────────────────────────────────
 def _write_runtime_presence(present_members: dict, unknown_present: bool) -> None:
     """
-    現在の在室状態をファイルに書き出す。
-    register_api.py の /members エンドポイントがこれを読んで
-    不明人物を在室リストに含める。
+    在室状態を Firestore に書く（クラウド API と共有）。
+    同時にローカルファイルにも書いてフォールバックとする。
     """
+    # Firestore へ書き込み（メイン）
+    firebase_client.write_runtime_presence(present_members, unknown_present)
+
+    # ローカルファイルにも書く（フォールバック）
     try:
         data = {
             "present_member_ids": list(present_members.keys()),
@@ -382,34 +400,44 @@ def _write_runtime_presence(present_members: dict, unknown_present: bool) -> Non
         tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         os.replace(str(tmp), str(RUNTIME_PRESENCE_PATH))
     except Exception as e:
-        log.debug(f"runtime_presence 書き込み失敗: {e}")
+        log.debug(f"runtime_presence ローカル書き込み失敗: {e}")
 
 
 # ──────────────────────────────────────────────
-# 不明人物の写真保存
+# 不明人物の写真保存（Storage + Firestore）
 # ──────────────────────────────────────────────
 def _save_unknown_face(frame: np.ndarray) -> None:
     try:
-        UNKNOWN_FACES_DIR.mkdir(parents=True, exist_ok=True)
-        uid      = uuid.uuid4().hex[:12]
-        stem     = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uid}"
-        jpg_path = UNKNOWN_FACES_DIR / f"{stem}.jpg"
+        uid  = uuid.uuid4().hex[:12]
+        stem = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uid}"
 
-        # フレームのコピーを保存（参照切れ防止）
-        ok = cv2.imwrite(str(jpg_path), frame.copy())
+        # JPEG にエンコード
+        ok, buf = cv2.imencode(".jpg", frame.copy(), [cv2.IMWRITE_JPEG_QUALITY, 85])
         if not ok:
-            log.warning(f"cv2.imwrite に失敗しました: {jpg_path}")
+            log.warning("cv2.imencode 失敗")
             return
+        jpeg_bytes = buf.tobytes()
 
+        # Firebase Storage にアップロード
+        uploaded = firebase_client.upload_unknown_face(stem, jpeg_bytes)
+
+        # ローカルにも保存（フォールバック）
+        try:
+            UNKNOWN_FACES_DIR.mkdir(parents=True, exist_ok=True)
+            (UNKNOWN_FACES_DIR / f"{stem}.jpg").write_bytes(jpeg_bytes)
+        except Exception:
+            pass
+
+        # Firestore にメタデータ保存
         meta = {
             "id":        uid,
             "timestamp": datetime.now().isoformat(),
-            "image":     f"{stem}.jpg",
+            "image_url": f"/unknown-faces/images/{stem}.jpg",
+            "stem":      stem,
         }
-        (UNKNOWN_FACES_DIR / f"{stem}.json").write_text(
-            json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        log.info(f"  📷 不明人物の写真を保存: {jpg_path.name}")
+        firebase_client.save_unknown_face_meta(stem, meta)
+
+        log.info(f"  📷 不明人物の写真を保存: {stem} (Storage={'OK' if uploaded else 'NG'})")
     except Exception as e:
         log.warning(f"不明人物写真の保存失敗: {e}")
 
