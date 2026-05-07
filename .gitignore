@@ -1,0 +1,52 @@
+# ══════════════════════════════════════════
+# 機密情報・絶対コミットしない
+# ══════════════════════════════════════════
+.env
+.env.*
+!.env.example
+
+# Firebase 秘密鍵
+backend/serviceAccountKey.json
+backend/*.json
+!backend/zone_config.json.example
+
+# ══════════════════════════════════════════
+# 実行時生成ファイル
+# ══════════════════════════════════════════
+backend/current_frame.jpg
+backend/current_frame.tmp
+backend/daemon.log
+backend/runtime_presence.json
+backend/zone_config.json
+
+# 未登録者の顔写真（個人情報）
+backend/unknown_faces/
+
+# ══════════════════════════════════════════
+# Python
+# ══════════════════════════════════════════
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# ══════════════════════════════════════════
+# Node / フロントエンド
+# ══════════════════════════════════════════
+node_modules/
+frontend/node_modules/
+frontend/build/
+frontend/.svelte-kit/
+.svelte-kit/
+
+# ══════════════════════════════════════════
+# OS / エディタ
+# ══════════════════════════════════════════
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

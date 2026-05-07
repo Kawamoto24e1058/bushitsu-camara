@@ -1,0 +1,53 @@
+# ════════════════════════════════════════════════════════
+# GPU 対応版 requirements（NVIDIA CUDA）
+# ════════════════════════════════════════════════════════
+#
+# 【前提条件】
+#   Windows ゲーミングPC の場合 → WSL2 (Ubuntu 22.04) 上で実行すること
+#   ※ TensorFlow は TF 2.11 以降、ネイティブ Windows での GPU サポートを終了
+#   ※ WSL2 なら最新 TF + CUDA フルサポート可能
+#
+# 【インストール手順】
+#   1. Windows 側に最新 NVIDIA ドライバをインストール（GeForce Game Ready / Studio）
+#      → https://www.nvidia.com/drivers
+#      ※ CUDA Toolkit は Windows 側に不要。WSL2 内で完結する。
+#
+#   2. WSL2 + Ubuntu 22.04 をインストール
+#      PowerShell (管理者):
+#        wsl --install -d Ubuntu-22.04
+#
+#   3. WSL2 内で CUDA Toolkit をインストール
+#      Ubuntu ターミナル内:
+#        sudo apt update
+#        sudo apt install -y cuda-toolkit-12-3
+#        echo 'export PATH=/usr/local/cuda/bin:$PATH' >> ~/.bashrc
+#        echo 'export LD_LIBRARY_PATH=/usr/local/cuda/lib64:$LD_LIBRARY_PATH' >> ~/.bashrc
+#        source ~/.bashrc
+#        nvcc --version   # 確認
+#
+#   4. このファイルで pip install:
+#        pip install -r requirements-gpu.txt
+#
+# ════════════════════════════════════════════════════════
+
+# ─── TensorFlow（CUDA自動セットアップ込み）───
+# tensorflow[and-cuda] は pip が CUDA/cuDNN を自動管理してくれる
+tensorflow[and-cuda]>=2.15.0
+
+# ─── 顔認識 ───
+deepface>=0.0.93
+tf-keras>=2.16.0
+opencv-python-headless>=4.8.0
+Pillow>=10.1.0
+numpy>=1.26.0
+
+# ─── Firebase ───
+firebase-admin>=6.3.0
+
+# ─── API サーバー ───
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.7
+
+# ─── ユーティリティ ───
+python-dotenv>=1.0.0
